@@ -5,9 +5,12 @@ from __future__ import annotations
 import base64
 import mimetypes
 import os
+import shutil
+import tempfile
+from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -65,6 +68,52 @@ def browse_files(path: str = Query(default="")) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.post("/api/upload")
+async def upload_file(file: UploadFile = File(...), path: str = Query(default="")) -> dict[str, Any]:
+    """Save one allowed file into a directory contained by ROOT_DIR without overwriting files."""
+    try:
+        directory = resolve_in_root(path or ROOT_DIR, must_exist=True)
+        if not directory.is_dir():
+            raise NotADirectoryError(str(directory))
+
+        raw_name = (file.filename or "").replace("\\", "/")
+        filename = raw_name.rsplit("/", 1)[-1].strip()
+        if not filename or filename in {".", ".."} or any(char in filename for char in '<>:"|?*'):
+            raise ValueError("Choose a valid file name")
+        if Path(filename).suffix.lower() not in SETTINGS.allowed_extensions:
+            raise ValueError("This file type is not allowed by the local configuration")
+
+        temporary_path: Path | None = None
+        total = 0
+        try:
+            with tempfile.NamedTemporaryFile(mode="wb", prefix=".ai-upload-", dir=directory, delete=False) as temp:
+                temporary_path = Path(temp.name)
+                while chunk := await file.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > SETTINGS.max_file_bytes:
+                        raise ValueError(f"File exceeds the {SETTINGS.max_file_bytes // (1024 * 1024)} MB upload limit")
+                    temp.write(chunk)
+
+            candidate = directory / filename
+            if candidate.exists():
+                stem, suffix = candidate.stem, candidate.suffix
+                for index in range(1, 10_000):
+                    candidate = directory / f"{stem} ({index}){suffix}"
+                    if not candidate.exists():
+                        break
+                else:
+                    raise FileExistsError("Could not create a unique name for this upload")
+            with candidate.open("xb") as destination, temporary_path.open("rb") as source:
+                shutil.copyfileobj(source, destination)
+            return {"name": candidate.name, "path": str(candidate), "size_bytes": total}
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+            await file.close()
+    except (ValueError, FileNotFoundError, NotADirectoryError, OSError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/api/preview")
 def preview_file(path: str) -> dict[str, Any]:
     """Return a safe text excerpt or a small image data URL for the preview pane."""
@@ -103,6 +152,12 @@ def chat(payload: ChatRequest) -> dict[str, Any]:
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
+        upstream_status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+        if upstream_status in {429, 500, 502, 503, 504}:
+            raise HTTPException(
+                status_code=503,
+                detail="Gemini is temporarily busy. Please wait a moment and try again.",
+            ) from exc
         raise HTTPException(status_code=400, detail=f"{type(exc).__name__}: {exc}") from exc
 
 

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { ChangeEvent, FormEvent, useEffect, useState } from 'react'
 
 const API = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 type FileItem = { name: string; path: string; is_dir: boolean; size_bytes: number }
@@ -23,6 +23,8 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [geminiReady, setGeminiReady] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [uploadMessage, setUploadMessage] = useState('')
 
   async function loadDirectory(path = '') {
     try {
@@ -42,6 +44,28 @@ export default function App() {
     catch (err) { setError(err instanceof Error ? err.message : 'Preview unavailable') }
   }
 
+  async function uploadFile(event: ChangeEvent<HTMLInputElement>) {
+    const inputElement = event.currentTarget
+    const file = inputElement.files?.[0]
+    if (!file) return
+    const form = new FormData()
+    form.append('file', file)
+    setUploading(true); setUploadMessage(''); setError('')
+    try {
+      const destination = currentPath || root
+      const response = await fetch(`${API}/api/upload?path=${encodeURIComponent(destination)}`, { method: 'POST', body: form })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.detail || `Upload failed (${response.status})`)
+      await loadDirectory(destination)
+      setUploadMessage(`${body.name} uploaded successfully.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'File upload failed')
+    } finally {
+      setUploading(false)
+      inputElement.value = ''
+    }
+  }
+
   async function sendMessage(event: FormEvent) {
     event.preventDefault()
     const message = input.trim()
@@ -53,7 +77,7 @@ export default function App() {
       if (!response.ok) throw new Error(body.detail || 'Assistant request failed')
       setMessages((old) => [...old, { role: 'assistant', text: body.reply, pending: body.pending_action, data: body.tool_result }])
       if (body.tool_result?.files) await loadDirectory()
-    } catch (err) { setError(err instanceof Error ? err.message : 'Assistant request failed') }
+    } catch (err) { setInput((current) => current || message); setError(err instanceof Error ? err.message : 'Assistant request failed') }
     finally { setBusy(false) }
   }
 
@@ -80,7 +104,13 @@ export default function App() {
   return <main className="shell">
     <header className="topbar">
       <div className="brand"><div className="brand-icon">F</div><div><strong>filewise</strong><span>LOCAL AI FILE MANAGER</span></div></div>
-      <div className="status"><i className={geminiReady ? 'dot online' : 'dot'} />{geminiReady ? 'Gemini connected' : 'Gemini key needed'}<span className="local-badge">PRIVATE · LOCAL FILES</span></div>
+      <div className="top-actions">
+        <label className={`upload-button ${uploading ? 'disabled' : ''}`}>
+          {uploading ? 'Uploading…' : 'Upload file'}
+          <input type="file" onChange={(event) => void uploadFile(event)} disabled={uploading} />
+        </label>
+        <div className="status"><i className={geminiReady ? 'dot online' : 'dot'} />{geminiReady ? 'Gemini key configured' : 'Gemini key needed'}<span className="local-badge">PRIVATE · LOCAL FILES</span></div>
+      </div>
     </header>
     <section className="workspace">
       <aside className="chat-panel">
@@ -96,6 +126,7 @@ export default function App() {
           {busy && <div className="thinking"><span /><span /><span /> Thinking…</div>}
         </div>
         {error && <div className="error-banner">{error}</div>}
+        {uploadMessage && <div className="upload-banner">{uploadMessage}</div>}
         <form className="composer" onSubmit={sendMessage}><textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendMessage(e) } }} placeholder="Ask about your files…" rows={2} /><button aria-label="Send" disabled={busy || !input.trim()}>↑</button><small>Enter to send · Shift + Enter for a new line</small></form>
       </aside>
 

@@ -36,6 +36,8 @@ The React interface can be deployed on Vercel as a static Vite site. Import this
 
 The shipped `.env.example` already allows the production Vercel origin. If you use a custom domain, add its exact origin to `CORS_ORIGINS` in your local `.env` and restart FastAPI. Do not bind FastAPI to a public network or deploy it as an unauthenticated cloud API; that would expose the configured file root.
 
+Use **Upload file** in the website header to add a file to the folder currently open in the file explorer. New uploads never overwrite an existing file; a numbered suffix is added when a name is already in use. Uploads are limited to the configured extensions and `MAX_FILE_BYTES`.
+
 **Live website:** [https://ai-file-manager-seven.vercel.app](https://ai-file-manager-seven.vercel.app)
 **GitHub repository:** [sukhilaal/ai-file-manager](https://github.com/sukhilaal/ai-file-manager)
 
@@ -50,7 +52,7 @@ Keep the key only in `.env`; the React app calls FastAPI and never receives the 
 | `GEMINI_API_KEY` | Gemini API credential | unset |
 | `GEMINI_MODEL` | Gemini model name | `gemini-3.8-flash` |
 | `IMAGE_CAPTIONING` | Opt in to sending image bytes to Gemini for scene captions | `false` |
-| `MAX_FILE_BYTES` | Maximum size accepted during indexing | `52428800` |
+| `MAX_FILE_BYTES` | Maximum size accepted during upload and indexing | `52428800` |
 | `ALLOWED_EXTENSIONS` | Comma-separated indexable extensions | See `.env.example` |
 
 The first semantic-index operation may download Chroma's local ONNX embedding model files. Image scene captions are disabled unless `IMAGE_CAPTIONING=true`; when enabled, image data is sent to Gemini. Without captions, images are indexed with filename and available EXIF metadata.
@@ -66,7 +68,7 @@ The first semantic-index operation may download Chroma's local ONNX embedding mo
 ## Layout
 
 ```text
-api/main.py       FastAPI endpoints for chat, browsing, previews, and confirmation
+api/main.py       FastAPI endpoints for chat, uploads, browsing, previews, and confirmation
 agent.py          Gemini tool selection and pending-action state
 tools.py          Root-confined query, preview, backup, and mutation operations
 indexer.py        SQLite and Chroma ingestion and semantic search
