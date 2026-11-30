@@ -90,7 +90,7 @@ export default function App() {
             <div className="avatar">{message.role === 'assistant' ? '✳' : 'Y'}</div>
             <div className="bubble"><p>{message.text}</p>
               {message.pending && <div className="confirm-card"><div className="confirm-title">Review exact change</div><pre>{JSON.stringify(message.pending.preview, null, 2)}</pre><div className="confirm-actions"><button disabled={busy} className="yes" onClick={() => void decide(message.pending!, true)}>Yes, apply</button><button disabled={busy} className="no" onClick={() => void decide(message.pending!, false)}>No, cancel</button></div></div>}
-              {message.data && <details className="result-details"><summary>View file results</summary><pre>{JSON.stringify(message.data, null, 2)}</pre></details>}
+              {message.data != null ? <details className="result-details"><summary>View file results</summary><pre>{JSON.stringify(message.data, null, 2)}</pre></details> : null}
             </div>
           </div>)}
           {busy && <div className="thinking"><span /><span /><span /> Thinking…</div>}
