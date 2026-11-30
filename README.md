@@ -34,9 +34,9 @@ A local-first file manager with a FastAPI backend, React web interface, Gemini f
 
 The React interface can be deployed on Vercel as a static Vite site. Import this repository into Vercel and set the project **Root Directory** to `frontend`; Vercel will use `npm run build` and the `dist` output directory. The live interface talks to `http://127.0.0.1:8000` in the visitor's browser, so the FastAPI server must still be running locally on the same computer that opens the site. Vercel cannot access a visitor's local files from its cloud functions.
 
-After Vercel gives the site its URL, add that exact origin to `CORS_ORIGINS` in the local `.env`, separated by commas if needed, and restart FastAPI. Do not bind FastAPI to a public network or deploy it as an unauthenticated cloud API; that would expose the configured file root.
+The shipped `.env.example` already allows the production Vercel origin. If you use a custom domain, add its exact origin to `CORS_ORIGINS` in your local `.env` and restart FastAPI. Do not bind FastAPI to a public network or deploy it as an unauthenticated cloud API; that would expose the configured file root.
 
-**Live website:** _added after deployment_
+**Live website:** [https://ai-file-manager-seven.vercel.app](https://ai-file-manager-seven.vercel.app)
 **GitHub repository:** [sukhilaal/ai-file-manager](https://github.com/sukhilaal/ai-file-manager)
 
 Keep the key only in `.env`; the React app calls FastAPI and never receives the secret. `.env` is ignored by Git. User prompts and tool requests go to Gemini. When the user asks the assistant to edit a text file, the current file text is sent to Gemini to draft the edit; image captioning also sends image bytes only when explicitly enabled.

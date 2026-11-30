@@ -18,7 +18,7 @@ from tools import query_files_metadata
 app = FastAPI(title="Local AI File Manager", version="0.1.0")
 configured_origins = [
     origin.strip()
-    for origin in os.environ.get("CORS_ORIGINS", "").split(",")
+    for origin in os.environ.get("CORS_ORIGINS", "https://ai-file-manager-seven.vercel.app").split(",")
     if origin.strip()
 ]
 app.add_middleware(
