@@ -1,7 +1,7 @@
 """Local file crawler and SQLite/Chroma ingestion.
 
-Text and metadata stay on this machine. Chroma uses a local Sentence Transformers
-model; its first use may download model weights. The indexer skips oversized and
+Text and metadata stay on this machine. Chroma uses its built-in local ONNX
+embedding function; its first use may download model weights. The indexer skips oversized and
 unsupported files and records per-file errors without aborting the full scan.
 """
 
@@ -21,10 +21,8 @@ from config import SETTINGS, resolve_in_root
 
 try:
     import chromadb
-    from chromadb.utils.embedding_functions import SentenceTransformerEmbeddingFunction
 except ImportError:  # pragma: no cover - reported as a clear runtime error
     chromadb = None  # type: ignore[assignment]
-    SentenceTransformerEmbeddingFunction = None  # type: ignore[assignment,misc]
 
 
 TEXT_SUFFIXES = {".txt", ".md", ".csv", ".json", ".log", ".py", ".html", ".xml", ".yaml", ".yml"}
@@ -86,12 +84,11 @@ class FileIndexer:
     def _vector_collection(self):
         """Return a persistent local vector collection, initializing it lazily."""
         if self._collection is None:
-            if chromadb is None or SentenceTransformerEmbeddingFunction is None:
+            if chromadb is None:
                 raise RuntimeError("Install dependencies with: pip install -r requirements.txt")
             client = chromadb.PersistentClient(path=str(self.chroma_path))
-            embedder = SentenceTransformerEmbeddingFunction(model_name=SETTINGS.embedding_model)
             self._collection = client.get_or_create_collection(
-                name="local_files", embedding_function=embedder,
+                name="local_files",
                 metadata={"hnsw:space": "cosine"},
             )
         return self._collection
@@ -258,7 +255,7 @@ class FileIndexer:
         return report
 
     def semantic_file_search(self, query: str, file_type: str | None = None, limit: int = 10) -> list[dict[str, object]]:
-        """Search indexed files by meaning using the local embedding model."""
+        """Search indexed files by meaning using Chroma's local embedding function."""
         if not query.strip():
             raise ValueError("Search query cannot be empty")
         collection = self._vector_collection()

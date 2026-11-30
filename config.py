@@ -29,7 +29,6 @@ class Settings:
     max_file_bytes: int
     gemini_api_key: str | None
     gemini_model: str
-    embedding_model: str
     image_captioning_enabled: bool
     confirmation_required: bool = True
 
@@ -55,7 +54,6 @@ def load_settings() -> Settings:
         max_file_bytes=max(1, int(os.environ.get("MAX_FILE_BYTES", str(50 * 1024 * 1024)))),
         gemini_api_key=os.environ.get("GEMINI_API_KEY") or None,
         gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
-        embedding_model=os.environ.get("EMBEDDING_MODEL", "all-MiniLM-L6-v2"),
         image_captioning_enabled=os.environ.get("IMAGE_CAPTIONING", "false").strip().lower() in {"1", "true", "yes"},
     )
 

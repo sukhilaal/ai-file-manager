@@ -53,7 +53,7 @@ Keep the key only in `.env`; the React app calls FastAPI and never receives the 
 | `MAX_FILE_BYTES` | Maximum size accepted during indexing | `52428800` |
 | `ALLOWED_EXTENSIONS` | Comma-separated indexable extensions | See `.env.example` |
 
-The first semantic-index operation may download local embedding model files. Image scene captions are disabled unless `IMAGE_CAPTIONING=true`; when enabled, image data is sent to Gemini. Without captions, images are indexed with filename and available EXIF metadata.
+The first semantic-index operation may download Chroma's local ONNX embedding model files. Image scene captions are disabled unless `IMAGE_CAPTIONING=true`; when enabled, image data is sent to Gemini. Without captions, images are indexed with filename and available EXIF metadata.
 
 ## Safety behavior
 
