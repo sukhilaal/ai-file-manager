@@ -1,0 +1,13 @@
+.env
+.env.*
+**/.env
+**/.env.*
+.venv/
+**/node_modules/
+**/dist/
+.ai_file_manager_data/
+managed_files/
+.ai_file_manager_backup/
+.trash/
+**/__pycache__/
+**/*.py[cod]
